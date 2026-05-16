@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+httpx
+fastmcp
+python-dotenv
+pydantic
+pydantic-settings
+google-cloud-run  # If needed for specific GC integration

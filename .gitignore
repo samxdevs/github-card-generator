@@ -1,0 +1,7 @@
+.env
+__pycache__/
+*.py[oc]
+.venv/
+static/cards/
+.gcloudignore
+.DS_Store

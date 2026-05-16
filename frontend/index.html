@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Dev Card Generator</title>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- React & Babel -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <!-- Framer Motion for animations -->
+    <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        github: {
+                            dark: '#0d1117',
+                            border: '#30363d',
+                            button: '#238636',
+                            buttonHover: '#2ea043',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/css">
+        body {
+            background-color: #0d1117;
+            color: #c9d1d9;
+            margin: 0;
+            overflow-x: hidden;
+        }
+        .skeleton {
+            background: linear-gradient(90deg, #161b22 25%, #21262d 50%, #161b22 75%);
+            background-size: 200% 100%;
+            animation: skeleton-loading 1.5s infinite;
+        }
+        @keyframes skeleton-loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        iframe {
+            color-scheme: dark;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const { motion, AnimatePresence } = window.Motion;
+
+        const API_BASE = '${BACKEND_URL}';
+
+        function App() {
+            const [username, setUsername] = useState('');
+            const [loading, setLoading] = useState(false);
+            const [cardData, setCardData] = useState(null);
+            const [error, setError] = useState(null);
+            const [copied, setCopied] = useState(false);
+
+            const generateCard = async (e) => {
+                e.preventDefault();
+                if (!username.trim()) return;
+
+                setLoading(true);
+                setError(null);
+                setCardData(null);
+
+                try {
+                    const response = await fetch(`${API_BASE}/generate`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username: username.trim() }),
+                    });
+
+                    if (!response.ok) {
+                        const errData = await response.json();
+                        throw new Error(errData.detail || 'Failed to generate card');
+                    }
+
+                    const data = await response.json();
+                    setCardData(data);
+                } catch (err) {
+                    setError(err.message);
+                } finally {
+                    setLoading(false);
+                }
+            };
+
+            const copyUrl = () => {
+                const fullUrl = `${API_BASE}${cardData.card_url}`;
+                navigator.clipboard.writeText(fullUrl);
+                setCopied(true);
+                setTimeout(() => setCopied(false), 2000);
+            };
+
+            return (
+                <div className="min-h-screen flex flex-col items-center py-12 px-4 font-sans">
+                    <motion.div 
+                        initial={{ opacity: 0, y: -20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="max-w-[600px] w-full text-center mb-12"
+                    >
+                        <h1 className="text-4xl md:text-5xl font-extrabold text-white mb-4 tracking-tight">
+                            GitHub Dev Card Generator
+                        </h1>
+                        <p className="text-xl text-gray-400">
+                            Enter any public GitHub username
+                        </p>
+                    </motion.div>
+
+                    <motion.form 
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        transition={{ delay: 0.2 }}
+                        onSubmit={generateCard}
+                        className="max-w-[600px] w-full flex flex-col md:flex-row gap-3 mb-12"
+                    >
+                        <input 
+                            type="text" 
+                            placeholder="e.g. torvalds" 
+                            value={username}
+                            onChange={(e) => setUsername(e.target.value)}
+                            className="flex-1 bg-[#161b22] border border-[#30363d] rounded-md px-4 py-3 text-white focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all text-lg"
+                        />
+                        <motion.button 
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.98 }}
+                            disabled={loading}
+                            className={`px-8 py-3 rounded-md font-semibold text-lg transition-colors ${
+                                loading ? 'bg-gray-600 cursor-not-allowed' : 'bg-[#238636] hover:bg-[#2ea043] text-white'
+                            }`}
+                        >
+                            {loading ? 'Generating...' : 'Generate Card'}
+                        </motion.button>
+                    </motion.form>
+
+                    <div className="max-w-[600px] w-full min-h-[500px] relative">
+                        <AnimatePresence mode="wait">
+                            {loading && (
+                                <motion.div 
+                                    key="loading"
+                                    initial={{ opacity: 0 }}
+                                    animate={{ opacity: 1 }}
+                                    exit={{ opacity: 0 }}
+                                    className="w-full space-y-4"
+                                >
+                                    <div className="w-[450px] mx-auto aspect-[4/5] rounded-3xl skeleton border border-[#30363d]" />
+                                    <div className="h-4 w-32 mx-auto skeleton rounded-full" />
+                                </motion.div>
+                            )}
+
+                            {error && (
+                                <motion.div 
+                                    key="error"
+                                    initial={{ opacity: 0, scale: 0.95 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    className="bg-red-900/20 border border-red-500/50 text-red-200 p-6 rounded-lg text-center"
+                                >
+                                    <p className="font-semibold text-lg mb-2">Oops!</p>
+                                    <p>{error}</p>
+                                    <p className="text-sm mt-4 opacity-70">Make sure the username is correct and public.</p>
+                                </motion.div>
+                            )}
+
+                            {cardData && !loading && (
+                                <motion.div 
+                                    key="result"
+                                    initial={{ opacity: 0, y: 20 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    className="flex flex-col items-center"
+                                >
+                                    <div className="w-full flex justify-center mb-6">
+                                        <div className="relative group">
+                                            <iframe 
+                                                src={`${API_BASE}${cardData.card_url}`} 
+                                                className="w-[480px] h-[600px] border-none scale-90 md:scale-100 rounded-3xl"
+                                                title="GitHub Dev Card"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className="flex gap-4">
+                                        <button 
+                                            onClick={copyUrl}
+                                            className="flex items-center gap-2 px-6 py-2 bg-[#21262d] border border-[#30363d] hover:border-[#8b949e] rounded-md transition-all text-sm font-medium"
+                                        >
+                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+                                            </svg>
+                                            {copied ? 'Copied!' : 'Share URL'}
+                                        </button>
+                                        <a 
+                                            href={`${API_BASE}${cardData.card_url}`} 
+                                            target="_blank"
+                                            className="flex items-center gap-2 px-6 py-2 bg-[#21262d] border border-[#30363d] hover:border-[#8b949e] rounded-md transition-all text-sm font-medium"
+                                        >
+                                            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                                            </svg>
+                                            Full Size
+                                        </a>
+                                    </div>
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+                    </div>
+
+                    <footer className="mt-24 text-gray-500 text-sm">
+                        Built with Gemini 2.5 Flash & Google ADK
+                    </footer>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
